@@ -17,24 +17,21 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror \
 ASFLAGS := --64
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T linker.ld
 
-KERNEL := $(BUILD)/cnu.elf
-OBJECTS := $(BUILD)/boot.o $(BUILD)/main.o
+# Directories are listed in obj-y and built recursively.
+obj-y += kernel/
 
-.PHONY: all iso check run clean
+KERNEL_OBJECTS := $(BUILD)/kernel/boot.o $(BUILD)/kernel/main.o
+KERNEL := $(BUILD)/cnu.elf
+
+.PHONY: all kernel-build iso check run clean
 
 all: $(KERNEL)
 
-$(BUILD):
-	mkdir -p $@
+kernel-build:
+	$(MAKE) -C kernel BUILD=../$(BUILD)/kernel CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"
 
-$(BUILD)/boot.o: kernel/boot.S | $(BUILD)
-	$(AS) $(ASFLAGS) -o $@ $<
-
-$(BUILD)/main.o: kernel/main.c include/cnu/multiboot.h | $(BUILD)
-	$(CC) $(CFLAGS) -c -o $@ $<
-
-$(KERNEL): $(OBJECTS) linker.ld
-	$(LD) $(LDFLAGS) -o $@ $(OBJECTS)
+$(KERNEL): kernel-build linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJECTS)
 
 check: $(KERNEL)
 	$(GRUB_FILE) --is-x86-multiboot $<
@@ -50,3 +47,4 @@ run: iso
 
 clean:
 	rm -rf $(BUILD)
+	$(MAKE) -C kernel BUILD=../$(BUILD)/kernel clean
