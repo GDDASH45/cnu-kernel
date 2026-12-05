@@ -3,8 +3,12 @@
 .section .multiboot,"a"
 .align 4
 .long 0x1BADB002
-.long 0x00000003
-.long -(0x1BADB002 + 0x00000003)
+.long 0x00000007
+.long -(0x1BADB002 + 0x00000007)
+.long 0
+.long 1024
+.long 768
+.long 32
 
 .section .text.boot,"ax"
 .code32
@@ -19,25 +23,36 @@ _start:
 	movl %eax, multiboot_magic
 	movl %ebx, multiboot_info
 
-	/* Build a 1 GiB identity map with 2 MiB pages. */
+	/* Connect the PML4 to the page-directory-pointer table. */
 	movl $pdpt_table, %eax
 	orl $0x03, %eax
 	movl %eax, p4_table
+	movl $0, p4_table+4
 
-	movl $pd_table, %eax
-	orl $0x03, %eax
-	movl %eax, pdpt_table
-
+	/* Map the first 4 GiB with 2 MiB identity-mapped pages. */
 	xorl %ecx, %ecx
 1:
 	movl %ecx, %eax
 	shll $21, %eax
 	orl $0x83, %eax
-	movl %eax, pd_table(,%ecx,8)
-	movl $0, pd_table+4(,%ecx,8)
+	movl %eax, pd_tables(,%ecx,8)
+	movl $0, pd_tables+4(,%ecx,8)
 	incl %ecx
-	cmpl $512, %ecx
+	cmpl $2048, %ecx
 	jne 1b
+
+	/* Point four PDPT entries at the four page directories. */
+	xorl %ecx, %ecx
+2:
+	movl %ecx, %eax
+	shll $12, %eax
+	addl $pd_tables, %eax
+	orl $0x03, %eax
+	movl %eax, pdpt_table(,%ecx,8)
+	movl $0, pdpt_table+4(,%ecx,8)
+	incl %ecx
+	cmpl $4, %ecx
+	jne 2b
 
 	/* Install 64-bit code and data descriptors. */
 	lgdt gdt64_pointer
@@ -81,10 +96,10 @@ long_mode_entry:
 	movl multiboot_info(%rip), %esi
 	call kernel_main
 
-2:
+3:
 	cli
 	hlt
-	jmp 2b
+	jmp 3b
 
 .size _start, . - _start
 
@@ -114,8 +129,8 @@ p4_table:
 pdpt_table:
 	.skip 4096
 .align 4096
-pd_table:
-	.skip 4096
+pd_tables:
+	.skip 16384
 
 .align 16
 stack_bottom:

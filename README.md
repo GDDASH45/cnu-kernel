@@ -7,9 +7,16 @@ Multiboot 1 protocol.
 
 - GRUB Multiboot 1 entry
 - 32-bit protected-mode bootstrap
-- Minimal page tables and transition to x86_64 long mode
+- 4 GiB identity map using 2 MiB pages
+- Transition to x86_64 long mode
 - Freestanding C kernel entry
-- VGA text-mode output
+- VGA text output
+- Multiboot 1 RGB framebuffer discovery and basic pixel operations
+
+The boot header requests a 1024x768x32 RGB framebuffer. The framebuffer
+driver currently supports 32-bit RGB layouts and provides clear and
+single-pixel drawing operations. It rejects framebuffers outside the
+bootstrap identity map.
 
 ## Build dependencies
 
@@ -33,5 +40,5 @@ make iso
 make run
 ```
 
-The kernel currently maps the first 1 GiB with 2 MiB identity-mapped pages.
+The current page tables identity-map the first 4 GiB with 2 MiB pages.
 This is an early bring-up mapping, not the final memory-management design.

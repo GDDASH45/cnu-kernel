@@ -1,82 +1,71 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <cnu/multiboot.h>
+#include <cnu/initcall.h>
+#include <cnu/printk.h>
+#include <cnu/drivers/video/framebuffer.h>
 
-#define VGA_WIDTH  80
-#define VGA_HEIGHT 25
-#define VGA_MEMORY ((volatile uint16_t *)0xB8000)
-#define VGA_COLOR  0x0F
-
-static size_t cursor;
-
-static void console_clear(void)
+static int cnu_core_init(void)
 {
-	size_t i;
-
-	for (i = 0; i < VGA_WIDTH * VGA_HEIGHT; ++i)
-		VGA_MEMORY[i] = ((uint16_t)VGA_COLOR << 8) | ' ';
-
-	cursor = 0;
+	cnu_log("CNU: core initialization callback executed\n");
+	return 0;
 }
 
-static void console_putc(char c)
-{
-	if (c == '\n') {
-		cursor = ((cursor / VGA_WIDTH) + 1) * VGA_WIDTH;
-		return;
-	}
-
-	if (c == '\r') {
-		cursor -= cursor % VGA_WIDTH;
-		return;
-	}
-
-	if (cursor >= VGA_WIDTH * VGA_HEIGHT)
-		cursor = 0;
-
-	VGA_MEMORY[cursor++] = ((uint16_t)VGA_COLOR << 8) | (uint8_t)c;
-}
-
-static void console_write(const char *text)
-{
-	while (*text != '\0')
-		console_putc(*text++);
-}
+core_initcall(cnu_core_init);
 
 static void console_hex(uint32_t value)
 {
 	static const char digits[] = "0123456789ABCDEF";
+	char output[9];
 	int shift;
 
 	for (shift = 28; shift >= 0; shift -= 4)
-		console_putc(digits[(value >> shift) & 0x0F]);
+		output[(28 - shift) / 4] = digits[(value >> shift) & 0x0F];
+
+	output[8] = '\0';
+	cnu_log(output);
 }
 
 __attribute__((noreturn))
 void kernel_main(uint32_t magic, uint32_t multiboot_info)
 {
-	console_clear();
+	const multiboot1_info_t *mb_info =
+		(const multiboot1_info_t *)(uintptr_t)multiboot_info;
+	cnu_fb_status_t fb_status;
 
-	console_write("CNU kernel - x86_64\n");
-	console_write("-------------------\n");
+	cnu_console_clear();
+	cnu_clock_init();
+
+	cnu_log("CNU kernel - x86_64\n");
 
 	if (magic != MULTIBOOT1_BOOTLOADER_MAGIC) {
-		console_write("ERROR: invalid Multiboot 1 magic: 0x");
+		cnu_log("ERROR: invalid Multiboot 1 magic: 0x");
 		console_hex(magic);
-		console_putc('\n');
+		cnu_log("\n");
 	} else {
-		console_write("GRUB Multiboot 1 handoff: OK\n");
-		console_write("Multiboot info address: 0x");
+		cnu_log("GRUB Multiboot 1 handoff: OK\n");
+		cnu_log("Multiboot info address: 0x");
 		console_hex(multiboot_info);
-		console_putc('\n');
+		cnu_log("\n");
 	}
 
-	console_write("\nCNU has entered kernel_main().\n");
+	fb_status = cnu_fb_init(mb_info);
+	if (fb_status == CNU_FB_OK) {
+		cnu_log("CNU framebuffer: initialized\n");
+		cnu_log("Framebuffer dimensions: ");
+		console_hex(cnu_fb_width());
+		cnu_log(" x ");
+		console_hex(cnu_fb_height());
+		cnu_log("\n");
+	} else {
+		cnu_log("CNU framebuffer: unavailable or unsupported\n");
+	}
 
-	for (;;) {
+	do_core_initcalls();
+	cnu_log("CNU: core initialization complete\n");
+
+	for (;;)
 		__asm__ volatile ("cli; hlt");
-	}
 }

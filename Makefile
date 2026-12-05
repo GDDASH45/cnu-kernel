@@ -13,27 +13,55 @@ ISO_ROOT := $(BUILD)/iso
 CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror \
 	-ffreestanding -fno-stack-protector -fno-pic -fno-pie \
 	-fno-asynchronous-unwind-tables -fno-unwind-tables \
-	-m64 -mno-red-zone -mcmodel=small -I../include
+	-m64 -mno-red-zone -mcmodel=small -Iinclude
 ASFLAGS := --64
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T linker.ld
 
-# Directories are listed in obj-y and built recursively.
-obj-y += kernel/
+# Subdirectory Makefiles contain only obj-y declarations.
+obj-y :=
+include kernel/Makefile
+KERNEL_OBJECTS := $(addprefix $(BUILD)/kernel/,$(obj-y))
 
-KERNEL_OBJECTS := $(BUILD)/kernel/boot.o $(BUILD)/kernel/main.o
+obj-y :=
+include drivers/Makefile
+
+obj-y :=
+include drivers/audio/Makefile
+AUDIO_OBJECTS := $(filter-out %/,$(obj-y))
+
+obj-y :=
+include drivers/audio/hda/Makefile
+HDA_OBJECTS := $(obj-y)
+
+obj-y :=
+include drivers/video/Makefile
+
+obj-y :=
+include drivers/video/framebuffer/Makefile
+FRAMEBUFFER_OBJECTS := $(addprefix $(BUILD)/drivers/video/framebuffer/,$(obj-y))
+
+DRIVER_OBJECTS := $(addprefix $(BUILD)/drivers/audio/,$(AUDIO_OBJECTS))
+DRIVER_OBJECTS += $(addprefix $(BUILD)/drivers/audio/hda/,$(HDA_OBJECTS))
+DRIVER_OBJECTS += $(FRAMEBUFFER_OBJECTS)
+
+KERNEL_OBJECTS += $(DRIVER_OBJECTS)
 KERNEL := $(BUILD)/cnu.elf
 
-.PHONY: all kernel-build iso check run clean
+.PHONY: all iso check run clean
 
 all: $(KERNEL)
 
-kernel-build:
-	@set -e; for dir in $(filter %/,$(obj-y)); do \
-		$(MAKE) -C $$dir BUILD=../$(BUILD)/$$(basename $$dir) CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"; \
-	done
-
-$(KERNEL): kernel-build linker.ld
+$(KERNEL): $(KERNEL_OBJECTS) linker.ld
+	@mkdir -p $(dir $@)
 	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJECTS)
+
+$(BUILD)/%.o: %.S
+	@mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) -o $@ $<
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 check: $(KERNEL)
 	$(GRUB_FILE) --is-x86-multiboot $<
@@ -49,4 +77,3 @@ run: iso
 
 clean:
 	rm -rf $(BUILD)
-	$(MAKE) -C kernel BUILD=../$(BUILD)/kernel clean

@@ -29,6 +29,13 @@ SECTIONS
 		*(.data .data.*)
 	}
 
+	.cnu_core_initcalls ALIGN(8) :
+	{
+		__cnu_core_initcall_start = .;
+		KEEP(*(cnu_core_initcalls))
+		__cnu_core_initcall_end = .;
+	}
+
 	.bss ALIGN(4K) (NOLOAD) :
 	{
 		*(COMMON)
