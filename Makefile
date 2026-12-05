@@ -29,7 +29,7 @@ all: $(KERNEL)
 
 kernel-build:
 	@set -e; for dir in $(filter %/,$(obj-y)); do \
-		$(MAKE) -C $dir BUILD=../$(BUILD)/$(basename $dir) CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"; \
+		$(MAKE) -C $$dir BUILD=../$(BUILD)/$$(basename $$dir) CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"; \
 	done
 
 $(KERNEL): kernel-build linker.ld
