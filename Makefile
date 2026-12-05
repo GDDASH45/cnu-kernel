@@ -13,7 +13,7 @@ ISO_ROOT := $(BUILD)/iso
 CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror \
 	-ffreestanding -fno-stack-protector -fno-pic -fno-pie \
 	-fno-asynchronous-unwind-tables -fno-unwind-tables \
-	-m64 -mno-red-zone -mcmodel=small -Iinclude
+	-m64 -mno-red-zone -mcmodel=small -I../include
 ASFLAGS := --64
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T linker.ld
 
