@@ -28,7 +28,9 @@ KERNEL := $(BUILD)/cnu.elf
 all: $(KERNEL)
 
 kernel-build:
-	$(MAKE) -C kernel BUILD=../$(BUILD)/kernel CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"
+	@set -e; for dir in $(filter %/,$(obj-y)); do \
+		$(MAKE) -C $dir BUILD=../$(BUILD)/$(basename $dir) CC="$(CC)" AS="$(AS)" CFLAGS="$(CFLAGS)" ASFLAGS="$(ASFLAGS)"; \
+	done
 
 $(KERNEL): kernel-build linker.ld
 	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJECTS)
