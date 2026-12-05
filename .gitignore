@@ -1,0 +1,12 @@
+# Build output
+/build/
+
+# Compiled objects and kernel images
+*.o
+*.elf
+*.iso
+
+# Editor and swap files
+*~
+*.swp
+*.swo
